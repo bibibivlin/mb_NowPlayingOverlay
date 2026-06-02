@@ -231,6 +231,15 @@ namespace MusicBeePlugin
         {
             switch (type)
             {
+                case NotificationType.PluginStartup:
+                    switch (mbApiInterface.Player_GetPlayState())
+                    {
+                        case PlayState.Playing:
+                        case PlayState.Paused:
+                            ShowNowPlayingOverlay();
+                            break;
+                    }
+                    break;
                 case NotificationType.TrackChanged:
                     ShowNowPlayingOverlay();
                     break;
@@ -239,13 +248,16 @@ namespace MusicBeePlugin
 
         private void ShowNowPlayingOverlay()
         {
+            Image coverArt = null;
             try
             {
+                if (overlayForm == null || overlayForm.IsDisposed)
+                    return;
+
                 string title = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.TrackTitle);
                 string artist = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.Artist);
 
                 string artworkPath = mbApiInterface.NowPlaying_GetDownloadedArtwork();
-                Image coverArt = null;
                 if (!string.IsNullOrEmpty(artworkPath) && File.Exists(artworkPath))
                 {
                     coverArt = Image.FromFile(artworkPath);
@@ -256,6 +268,11 @@ namespace MusicBeePlugin
             catch (Exception)
             {
                 mbApiInterface.MB_Trace("NowPlayingOverlay: Error showing overlay");
+            }
+            finally
+            {
+                if (coverArt != null)
+                    coverArt.Dispose();
             }
         }
     }
