@@ -13,6 +13,9 @@ namespace MusicBeePlugin
             int textSpacing = 8;
             int coverTextGap = 12;
 
+            string safeTitle = title ?? "";
+            string safeArtist = artist ?? "";
+
             Font titleFont = null;
             Font artistFont = null;
 
@@ -21,12 +24,14 @@ namespace MusicBeePlugin
                 titleFont = new Font(settings.FontName, fontSize, FontStyle.Bold, GraphicsUnit.Point);
                 artistFont = new Font(settings.FontName, fontSize, FontStyle.Regular, GraphicsUnit.Point);
 
-                Bitmap measureBmp = new Bitmap(1, 1);
-                Graphics measureG = Graphics.FromImage(measureBmp);
-                SizeF titleSize = measureG.MeasureString(title, titleFont);
-                SizeF artistSize = measureG.MeasureString(artist, artistFont);
-                measureG.Dispose();
-                measureBmp.Dispose();
+                SizeF titleSize;
+                SizeF artistSize;
+                using (Bitmap measureBmp = new Bitmap(1, 1))
+                using (Graphics measureG = Graphics.FromImage(measureBmp))
+                {
+                    titleSize = measureG.MeasureString(safeTitle, titleFont);
+                    artistSize = measureG.MeasureString(safeArtist, artistFont);
+                }
 
                 int textWidth = (int)Math.Ceiling(Math.Max(titleSize.Width, artistSize.Width));
                 int windowWidth = Math.Max(coverArt == null ? 0 : coverSize, textWidth);
@@ -37,6 +42,9 @@ namespace MusicBeePlugin
                 {
                     windowHeight = textHeight;
                 }
+
+                if (windowWidth < 1) windowWidth = 1;
+                if (windowHeight < 1) windowHeight = 1;
 
                 Bitmap bitmap = new Bitmap(windowWidth, windowHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
 
@@ -58,10 +66,10 @@ namespace MusicBeePlugin
                     }
 
                     int titleX = (windowWidth - (int)titleSize.Width) / 2;
-                    g.DrawString(title, titleFont, Brushes.White, titleX, yOffset);
+                    g.DrawString(safeTitle, titleFont, Brushes.White, titleX, yOffset);
 
                     int artistX = (windowWidth - (int)artistSize.Width) / 2;
-                    g.DrawString(artist, artistFont, Brushes.White, artistX, yOffset + titleSize.Height + textSpacing);
+                    g.DrawString(safeArtist, artistFont, Brushes.White, artistX, yOffset + titleSize.Height + textSpacing);
                 }
 
                 return bitmap;
