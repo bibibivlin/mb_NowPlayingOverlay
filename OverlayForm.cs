@@ -124,7 +124,12 @@ namespace MusicBeePlugin
             }
 
             animationTimer.Stop();
+
+            if (!IsHandleCreated)
+                CreateHandle();
+
             UpdateWindowSizeAndPosition();
+            Visible = true;
             state = OverlayState.FadingIn;
             animationTimer.Start();
         }
@@ -208,11 +213,6 @@ namespace MusicBeePlugin
                     {
                         elapsedMs = 0;
                         state = OverlayState.FadingOut;
-                    }
-                    if (!Visible)
-                    {
-                        Visible = true;
-                        RenderFrame();
                     }
                     break;
 
