@@ -38,7 +38,7 @@ namespace MusicBeePlugin
             about.MinInterfaceVersion = MinInterfaceVersion;
             about.MinApiRevision = MinApiRevision;
             about.ReceiveNotifications = ReceiveNotificationFlags.PlayerEvents;
-            about.ConfigurationPanelHeight = 150;
+            about.ConfigurationPanelHeight = 350;
             return about;
         }
 
@@ -48,125 +48,102 @@ namespace MusicBeePlugin
             {
                 configPanel = (Panel)Panel.FromHandle(panelHandle);
 
-                int rowHeight = 22;
-                int maxControlWidth = configPanel.ClientSize.Width - 10;
-
-                int y = 4;
-                int labelW = 70;
-                int ctrlX = labelW + 4;
-                int ctrlW = maxControlWidth - ctrlX;
+                int panelW = configPanel.ClientSize.Width - 8;
+                int y = 0;
+                int spacing = 48;
 
                 Label lblPosition = new Label();
                 lblPosition.AutoSize = true;
-                lblPosition.Location = new Point(0, y + 2);
+                lblPosition.Location = new Point(0, y + 6);
                 lblPosition.Text = "Position:";
 
                 ComboBox cmbPosition = new ComboBox();
-                cmbPosition.Bounds = new Rectangle(ctrlX, y, ctrlW, cmbPosition.Height);
+                cmbPosition.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 cmbPosition.DropDownStyle = ComboBoxStyle.DropDownList;
                 cmbPosition.Items.AddRange(new object[] { "Left Center", "Right Center", "Top Center", "Bottom Center", "Center" });
                 cmbPosition.SelectedIndex = (int)settings.Position;
-
-                y += rowHeight + 2;
+                y += spacing;
 
                 Label lblFont = new Label();
                 lblFont.AutoSize = true;
-                lblFont.Location = new Point(0, y + 2);
-                lblFont.Text = "Font:";
+                lblFont.Location = new Point(0, y + 6);
+                lblFont.Text = "Font Name:";
 
-                int halfCtrlW = (ctrlW - 10) / 2;
                 TextBox txtFont = new TextBox();
-                txtFont.Bounds = new Rectangle(ctrlX, y, halfCtrlW, txtFont.Height);
+                txtFont.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 txtFont.Text = settings.FontName;
+                y += spacing;
 
                 Label lblFontSize = new Label();
                 lblFontSize.AutoSize = true;
-                lblFontSize.Location = new Point(ctrlX + halfCtrlW + 4, y + 2);
-                lblFontSize.Text = "Size:";
+                lblFontSize.Location = new Point(0, y + 6);
+                lblFontSize.Text = "Font Size (pt):";
 
                 NumericUpDown numFontSize = new NumericUpDown();
-                numFontSize.Bounds = new Rectangle(ctrlX + halfCtrlW + 36, y, 50, numFontSize.Height);
+                numFontSize.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 numFontSize.Minimum = 8;
                 numFontSize.Maximum = 72;
                 numFontSize.Value = settings.FontSize;
-
-                y += rowHeight + 2;
+                y += spacing;
 
                 Label lblCoverSize = new Label();
                 lblCoverSize.AutoSize = true;
-                lblCoverSize.Location = new Point(0, y + 2);
-                lblCoverSize.Text = "Cover Size:";
+                lblCoverSize.Location = new Point(0, y + 6);
+                lblCoverSize.Text = "Cover Size (px):";
 
                 NumericUpDown numCoverSize = new NumericUpDown();
-                numCoverSize.Bounds = new Rectangle(ctrlX, y, 70, numCoverSize.Height);
+                numCoverSize.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 numCoverSize.Minimum = 50;
                 numCoverSize.Maximum = 600;
                 numCoverSize.Value = settings.CoverSize;
-
-                y += rowHeight + 2;
+                y += spacing;
 
                 Label lblFadeIn = new Label();
                 lblFadeIn.AutoSize = true;
-                lblFadeIn.Location = new Point(0, y + 2);
-                lblFadeIn.Text = "Fade In:";
+                lblFadeIn.Location = new Point(0, y + 6);
+                lblFadeIn.Text = "Fade In (ms):";
 
                 NumericUpDown numFadeIn = new NumericUpDown();
-                numFadeIn.Bounds = new Rectangle(ctrlX, y, 60, numFadeIn.Height);
+                numFadeIn.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 numFadeIn.Minimum = 0;
                 numFadeIn.Maximum = 5000;
                 numFadeIn.Increment = 100;
                 numFadeIn.Value = settings.FadeInMs;
-
-                Label lblFadeInUnit = new Label();
-                lblFadeInUnit.AutoSize = true;
-                lblFadeInUnit.Location = new Point(ctrlX + 64, y + 2);
-                lblFadeInUnit.Text = "ms";
-
-                y += rowHeight + 2;
+                y += spacing;
 
                 Label lblShow = new Label();
                 lblShow.AutoSize = true;
-                lblShow.Location = new Point(0, y + 2);
-                lblShow.Text = "Show:";
+                lblShow.Location = new Point(0, y + 6);
+                lblShow.Text = "Show Duration (ms):";
 
                 NumericUpDown numShow = new NumericUpDown();
-                numShow.Bounds = new Rectangle(ctrlX, y, 60, numShow.Height);
+                numShow.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 numShow.Minimum = 500;
                 numShow.Maximum = 30000;
                 numShow.Increment = 500;
                 numShow.Value = settings.ShowDurationMs;
-
-                Label lblShowUnit = new Label();
-                lblShowUnit.AutoSize = true;
-                lblShowUnit.Location = new Point(ctrlX + 64, y + 2);
-                lblShowUnit.Text = "ms";
-
-                y += rowHeight + 2;
+                y += spacing;
 
                 Label lblFadeOut = new Label();
                 lblFadeOut.AutoSize = true;
-                lblFadeOut.Location = new Point(0, y + 2);
-                lblFadeOut.Text = "Fade Out:";
+                lblFadeOut.Location = new Point(0, y + 6);
+                lblFadeOut.Text = "Fade Out (ms):";
 
                 NumericUpDown numFadeOut = new NumericUpDown();
-                numFadeOut.Bounds = new Rectangle(ctrlX, y, 60, numFadeOut.Height);
+                numFadeOut.Bounds = new Rectangle(0, y + 24, panelW, 22);
                 numFadeOut.Minimum = 0;
                 numFadeOut.Maximum = 5000;
                 numFadeOut.Increment = 100;
                 numFadeOut.Value = settings.FadeOutMs;
 
-                Label lblFadeOutUnit = new Label();
-                lblFadeOutUnit.AutoSize = true;
-                lblFadeOutUnit.Location = new Point(ctrlX + 64, y + 2);
-                lblFadeOutUnit.Text = "ms";
-
                 configPanel.Controls.AddRange(new Control[] {
                     lblPosition, cmbPosition,
-                    lblFont, txtFont, lblFontSize, numFontSize,
+                    lblFont, txtFont,
+                    lblFontSize, numFontSize,
                     lblCoverSize, numCoverSize,
-                    lblFadeIn, numFadeIn, lblFadeInUnit,
-                    lblShow, numShow, lblShowUnit,
-                    lblFadeOut, numFadeOut, lblFadeOutUnit
+                    lblFadeIn, numFadeIn,
+                    lblShow, numShow,
+                    lblFadeOut, numFadeOut
                 });
 
                 cmbPosition.Tag = new Action<PluginSettings>((s) =>
