@@ -250,9 +250,9 @@ namespace MusicBeePlugin
 
                 overlayForm.ShowOverlay(coverArt, title, artist, settings);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                mbApiInterface.MB_Trace("NowPlayingOverlay: Error showing overlay");
+                mbApiInterface.MB_Trace("NowPlayingOverlay: Error showing overlay: " + ex.Message);
             }
             finally
             {
