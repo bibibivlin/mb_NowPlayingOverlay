@@ -29,7 +29,7 @@ namespace MusicBeePlugin
                 measureBmp.Dispose();
 
                 int textWidth = (int)Math.Ceiling(Math.Max(titleSize.Width, artistSize.Width));
-                int windowWidth = Math.Max(coverSize, textWidth);
+                int windowWidth = Math.Max(coverArt == null ? 0 : coverSize, textWidth);
                 int textHeight = (int)Math.Ceiling(titleSize.Height + artistSize.Height + textSpacing);
                 int windowHeight = coverSize + coverTextGap + textHeight;
 
