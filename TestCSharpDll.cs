@@ -1,8 +1,7 @@
 ﻿using System;
-using System.Runtime.InteropServices;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
-using System.Collections.Generic;
 
 namespace MusicBeePlugin
 {
@@ -10,148 +9,254 @@ namespace MusicBeePlugin
     {
         private MusicBeeApiInterface mbApiInterface;
         private PluginInfo about = new PluginInfo();
+        private OverlayForm overlayForm;
+        private PluginSettings settings;
+        private string settingsFilePath;
+        private Panel configPanel;
 
         public PluginInfo Initialise(IntPtr apiInterfacePtr)
         {
             mbApiInterface = new MusicBeeApiInterface();
             mbApiInterface.Initialise(apiInterfacePtr);
+
+            string dataPath = mbApiInterface.Setting_GetPersistentStoragePath();
+            string settingsDir = Path.Combine(dataPath, "mb_nowplaying_overlay");
+            settingsFilePath = Path.Combine(settingsDir, "settings.xml");
+            settings = PluginSettings.Load(settingsFilePath);
+
+            overlayForm = new OverlayForm();
+
             about.PluginInfoVersion = PluginInfoVersion;
-            about.Name = "Plugin Name";
-            about.Description = "A brief description of what this plugin does";
-            about.Author = "Author";
-            about.TargetApplication = "";   //  the name of a Plugin Storage device or panel header for a dockable panel
+            about.Name = "Now Playing Overlay";
+            about.Description = "Displays a transparent overlay with album art, song name, and artist when a new track plays";
+            about.Author = "MusicBee Plugin Developer";
+            about.TargetApplication = "";
             about.Type = PluginType.General;
-            about.VersionMajor = 1;  // your plugin version
+            about.VersionMajor = 1;
             about.VersionMinor = 0;
-            about.Revision = 1;
+            about.Revision = 0;
             about.MinInterfaceVersion = MinInterfaceVersion;
             about.MinApiRevision = MinApiRevision;
-            about.ReceiveNotifications = (ReceiveNotificationFlags.PlayerEvents | ReceiveNotificationFlags.TagEvents);
-            about.ConfigurationPanelHeight = 0;   // height in pixels that musicbee should reserve in a panel for config settings. When set, a handle to an empty panel will be passed to the Configure function
+            about.ReceiveNotifications = ReceiveNotificationFlags.PlayerEvents;
+            about.ConfigurationPanelHeight = 180;
             return about;
         }
 
         public bool Configure(IntPtr panelHandle)
         {
-            // save any persistent settings in a sub-folder of this path
-            string dataPath = mbApiInterface.Setting_GetPersistentStoragePath();
-            // panelHandle will only be set if you set about.ConfigurationPanelHeight to a non-zero value
-            // keep in mind the panel width is scaled according to the font the user has selected
-            // if about.ConfigurationPanelHeight is set to 0, you can display your own popup window
             if (panelHandle != IntPtr.Zero)
             {
-                Panel configPanel = (Panel)Panel.FromHandle(panelHandle);
-                Label prompt = new Label();
-                prompt.AutoSize = true;
-                prompt.Location = new Point(0, 0);
-                prompt.Text = "prompt:";
-                TextBox textBox = new TextBox();
-                textBox.Bounds = new Rectangle(60, 0, 100, textBox.Height);
-                configPanel.Controls.AddRange(new Control[] { prompt, textBox });
+                configPanel = (Panel)Panel.FromHandle(panelHandle);
+
+                int y = 0;
+                int rowHeight = 28;
+                int labelWidth = 80;
+                int controlX = labelWidth + 10;
+
+                Label lblPosition = new Label();
+                lblPosition.AutoSize = true;
+                lblPosition.Location = new Point(0, y + 4);
+                lblPosition.Text = "Position:";
+
+                ComboBox cmbPosition = new ComboBox();
+                cmbPosition.Bounds = new Rectangle(controlX, y, 140, cmbPosition.Height);
+                cmbPosition.DropDownStyle = ComboBoxStyle.DropDownList;
+                cmbPosition.Items.AddRange(new object[] { "Left Center", "Right Center", "Top Center", "Bottom Center", "Center" });
+                cmbPosition.SelectedIndex = (int)settings.Position;
+
+                y += rowHeight;
+
+                Label lblFont = new Label();
+                lblFont.AutoSize = true;
+                lblFont.Location = new Point(0, y + 4);
+                lblFont.Text = "Font:";
+
+                TextBox txtFont = new TextBox();
+                txtFont.Bounds = new Rectangle(controlX, y, 140, txtFont.Height);
+                txtFont.Text = settings.FontName;
+
+                Label lblFontSize = new Label();
+                lblFontSize.AutoSize = true;
+                lblFontSize.Location = new Point(controlX + 150, y + 4);
+                lblFontSize.Text = "Size:";
+
+                NumericUpDown numFontSize = new NumericUpDown();
+                numFontSize.Bounds = new Rectangle(controlX + 190, y, 55, numFontSize.Height);
+                numFontSize.Minimum = 8;
+                numFontSize.Maximum = 72;
+                numFontSize.Value = settings.FontSize;
+
+                y += rowHeight;
+
+                Label lblCoverSize = new Label();
+                lblCoverSize.AutoSize = true;
+                lblCoverSize.Location = new Point(0, y + 4);
+                lblCoverSize.Text = "Cover Size:";
+
+                NumericUpDown numCoverSize = new NumericUpDown();
+                numCoverSize.Bounds = new Rectangle(controlX, y, 70, numCoverSize.Height);
+                numCoverSize.Minimum = 50;
+                numCoverSize.Maximum = 600;
+                numCoverSize.Value = settings.CoverSize;
+
+                y += rowHeight;
+
+                Label lblFadeIn = new Label();
+                lblFadeIn.AutoSize = true;
+                lblFadeIn.Location = new Point(0, y + 4);
+                lblFadeIn.Text = "Fade In:";
+
+                NumericUpDown numFadeIn = new NumericUpDown();
+                numFadeIn.Bounds = new Rectangle(controlX, y, 65, numFadeIn.Height);
+                numFadeIn.Minimum = 0;
+                numFadeIn.Maximum = 5000;
+                numFadeIn.Increment = 100;
+                numFadeIn.Value = settings.FadeInMs;
+
+                Label lblFadeInUnit = new Label();
+                lblFadeInUnit.AutoSize = true;
+                lblFadeInUnit.Location = new Point(controlX + 70, y + 4);
+                lblFadeInUnit.Text = "ms";
+
+                Label lblShow = new Label();
+                lblShow.AutoSize = true;
+                lblShow.Location = new Point(controlX + 100, y + 4);
+                lblShow.Text = "Show:";
+
+                NumericUpDown numShow = new NumericUpDown();
+                numShow.Bounds = new Rectangle(controlX + 145, y, 65, numShow.Height);
+                numShow.Minimum = 500;
+                numShow.Maximum = 30000;
+                numShow.Increment = 500;
+                numShow.Value = settings.ShowDurationMs;
+
+                Label lblShowUnit = new Label();
+                lblShowUnit.AutoSize = true;
+                lblShowUnit.Location = new Point(controlX + 215, y + 4);
+                lblShowUnit.Text = "ms";
+
+                Label lblFadeOut = new Label();
+                lblFadeOut.AutoSize = true;
+                lblFadeOut.Location = new Point(controlX + 245, y + 4);
+                lblFadeOut.Text = "Fade Out:";
+
+                NumericUpDown numFadeOut = new NumericUpDown();
+                numFadeOut.Bounds = new Rectangle(controlX + 310, y, 65, numFadeOut.Height);
+                numFadeOut.Minimum = 0;
+                numFadeOut.Maximum = 5000;
+                numFadeOut.Increment = 100;
+                numFadeOut.Value = settings.FadeOutMs;
+
+                Label lblFadeOutUnit = new Label();
+                lblFadeOutUnit.AutoSize = true;
+                lblFadeOutUnit.Location = new Point(controlX + 380, y + 4);
+                lblFadeOutUnit.Text = "ms";
+
+                configPanel.Controls.AddRange(new Control[] {
+                    lblPosition, cmbPosition,
+                    lblFont, txtFont, lblFontSize, numFontSize,
+                    lblCoverSize, numCoverSize,
+                    lblFadeIn, numFadeIn, lblFadeInUnit,
+                    lblShow, numShow, lblShowUnit,
+                    lblFadeOut, numFadeOut, lblFadeOutUnit
+                });
+
+                cmbPosition.Tag = new Action<PluginSettings>((s) =>
+                    s.Position = (OverlayPosition)cmbPosition.SelectedIndex);
+                txtFont.Tag = new Action<PluginSettings>((s) =>
+                    s.FontName = txtFont.Text);
+                numFontSize.Tag = new Action<PluginSettings>((s) =>
+                    s.FontSize = (int)numFontSize.Value);
+                numCoverSize.Tag = new Action<PluginSettings>((s) =>
+                    s.CoverSize = (int)numCoverSize.Value);
+                numFadeIn.Tag = new Action<PluginSettings>((s) =>
+                    s.FadeInMs = (int)numFadeIn.Value);
+                numShow.Tag = new Action<PluginSettings>((s) =>
+                    s.ShowDurationMs = (int)numShow.Value);
+                numFadeOut.Tag = new Action<PluginSettings>((s) =>
+                    s.FadeOutMs = (int)numFadeOut.Value);
             }
             return false;
         }
-       
-        // called by MusicBee when the user clicks Apply or Save in the MusicBee Preferences screen.
-        // its up to you to figure out whether anything has changed and needs updating
+
         public void SaveSettings()
         {
-            // save any persistent settings in a sub-folder of this path
-            string dataPath = mbApiInterface.Setting_GetPersistentStoragePath();
+            try
+            {
+                if (configPanel != null)
+                {
+                    foreach (Control ctrl in configPanel.Controls)
+                    {
+                        if (ctrl.Tag != null && ctrl.Tag is Action<PluginSettings>)
+                        {
+                            Action<PluginSettings> setter = (Action<PluginSettings>)ctrl.Tag;
+                            setter(settings);
+                        }
+                    }
+                }
+                settings.Save(settingsFilePath);
+            }
+            catch (Exception)
+            {
+            }
         }
 
-        // MusicBee is closing the plugin (plugin is being disabled by user or MusicBee is shutting down)
         public void Close(PluginCloseReason reason)
         {
+            if (overlayForm != null)
+            {
+                overlayForm.HideOverlay();
+                overlayForm.Dispose();
+                overlayForm = null;
+            }
         }
 
-        // uninstall this plugin - clean up any persisted files
         public void Uninstall()
         {
+            try
+            {
+                string dataPath = mbApiInterface.Setting_GetPersistentStoragePath();
+                string settingsDir = Path.Combine(dataPath, "mb_nowplaying_overlay");
+                if (Directory.Exists(settingsDir))
+                {
+                    Directory.Delete(settingsDir, true);
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
-        // receive event notifications from MusicBee
-        // you need to set about.ReceiveNotificationFlags = PlayerEvents to receive all notifications, and not just the startup event
         public void ReceiveNotification(string sourceFileUrl, NotificationType type)
         {
-            // perform some action depending on the notification type
             switch (type)
             {
-                case NotificationType.PluginStartup:
-                    // perform startup initialisation
-                    switch (mbApiInterface.Player_GetPlayState())
-                    {
-                        case PlayState.Playing:
-                        case PlayState.Paused:
-                            // ...
-                            break;
-                    }
-                    break;
                 case NotificationType.TrackChanged:
-                    string artist = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.Artist);
-                    // ...
+                    ShowNowPlayingOverlay();
                     break;
             }
         }
 
-        // return an array of lyric or artwork provider names this plugin supports
-        // the providers will be iterated through one by one and passed to the RetrieveLyrics/ RetrieveArtwork function in order set by the user in the MusicBee Tags(2) preferences screen until a match is found
-        //public string[] GetProviders()
-        //{
-        //    return null;
-        //}
+        private void ShowNowPlayingOverlay()
+        {
+            try
+            {
+                string title = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.TrackTitle);
+                string artist = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.Artist);
 
-        // return lyrics for the requested artist/title from the requested provider
-        // only required if PluginType = LyricsRetrieval
-        // return null if no lyrics are found
-        //public string RetrieveLyrics(string sourceFileUrl, string artist, string trackTitle, string album, bool synchronisedPreferred, string provider)
-        //{
-        //    return null;
-        //}
+                string artworkPath = mbApiInterface.NowPlaying_GetDownloadedArtwork();
+                Image coverArt = null;
+                if (!string.IsNullOrEmpty(artworkPath) && File.Exists(artworkPath))
+                {
+                    coverArt = Image.FromFile(artworkPath);
+                }
 
-        // return Base64 string representation of the artwork binary data from the requested provider
-        // only required if PluginType = ArtworkRetrieval
-        // return null if no artwork is found
-        //public string RetrieveArtwork(string sourceFileUrl, string albumArtist, string album, string provider)
-        //{
-        //    //Return Convert.ToBase64String(artworkBinaryData)
-        //    return null;
-        //}
-
-        //  presence of this function indicates to MusicBee that this plugin has a dockable panel. MusicBee will create the control and pass it as the panel parameter
-        //  you can add your own controls to the panel if needed
-        //  you can control the scrollable area of the panel using the mbApiInterface.MB_SetPanelScrollableArea function
-        //  to set a MusicBee header for the panel, set about.TargetApplication in the Initialise function above to the panel header text
-        //public int OnDockablePanelCreated(Control panel)
-        //{
-        //  //    return the height of the panel and perform any initialisation here
-        //  //    MusicBee will call panel.Dispose() when the user removes this panel from the layout configuration
-        //  //    < 0 indicates to MusicBee this control is resizable and should be sized to fill the panel it is docked to in MusicBee
-        //  //    = 0 indicates to MusicBee this control resizeable
-        //  //    > 0 indicates to MusicBee the fixed height for the control.Note it is recommended you scale the height for high DPI screens(create a graphics object and get the DpiY value)
-        //    float dpiScaling = 0;
-        //    using (Graphics g = panel.CreateGraphics())
-        //    {
-        //        dpiScaling = g.DpiY / 96f;
-        //    }
-        //    panel.Paint += panel_Paint;
-        //    return Convert.ToInt32(100 * dpiScaling);
-        //}
-
-        // presence of this function indicates to MusicBee that the dockable panel created above will show menu items when the panel header is clicked
-        // return the list of ToolStripMenuItems that will be displayed
-        //public List<ToolStripItem> GetHeaderMenuItems()
-        //{
-        //    List<ToolStripItem> list = new List<ToolStripItem>();
-        //    list.Add(new ToolStripMenuItem("A menu item"));
-        //    return list;
-        //}
-
-        //private void panel_Paint(object sender, PaintEventArgs e)
-        //{
-        //    e.Graphics.Clear(Color.Red);
-        //    TextRenderer.DrawText(e.Graphics, "hello", SystemFonts.CaptionFont, new Point(10, 10), Color.Blue);
-        //}
-
+                overlayForm.ShowOverlay(coverArt, title, artist, settings);
+            }
+            catch (Exception)
+            {
+                mbApiInterface.MB_Trace("NowPlayingOverlay: Error showing overlay");
+            }
+        }
     }
 }
