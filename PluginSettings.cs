@@ -58,15 +58,21 @@ namespace MusicBeePlugin
             try
             {
                 string dir = Path.GetDirectoryName(filePath);
-                if (!Directory.Exists(dir))
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
                     Directory.CreateDirectory(dir);
                 }
-                using (FileStream fs = new FileStream(filePath, FileMode.Create, FileAccess.Write))
+                string tempPath = filePath + ".tmp";
+                using (FileStream fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write))
                 {
                     XmlSerializer serializer = new XmlSerializer(typeof(PluginSettings));
                     serializer.Serialize(fs, this);
                 }
+                if (File.Exists(filePath))
+                {
+                    File.Delete(filePath);
+                }
+                File.Move(tempPath, filePath);
             }
             catch (Exception)
             {
