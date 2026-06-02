@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -20,7 +19,6 @@ namespace MusicBeePlugin
         private const int WS_EX_TRANSPARENT = 0x00000020;
         private const int WS_EX_TOPMOST = 0x00000008;
         private const int WS_EX_NOACTIVATE = 0x08000000;
-        private const int GWL_EXSTYLE = -20;
         private const int ULW_ALPHA = 0x00000002;
         private const int AC_SRC_OVER = 0x00;
 
@@ -33,12 +31,6 @@ namespace MusicBeePlugin
         private string title;
         private string artist;
         private Bitmap currentBitmap;
-
-        [DllImport("user32.dll")]
-        private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [DllImport("user32.dll")]
-        private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
         [DllImport("user32.dll")]
         private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst,
