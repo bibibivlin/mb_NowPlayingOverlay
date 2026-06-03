@@ -1,0 +1,20 @@
+## Build output
+bin/
+obj/
+
+## IDE
+.vs/
+*.user
+*.suo
+*.sln.docstates
+
+## OS
+Thumbs.db
+.DS_Store
+
+## Debug logs
+debug.log
+*.debug.log
+
+## Development artifacts
+docs/

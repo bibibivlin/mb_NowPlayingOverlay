@@ -9,7 +9,7 @@
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>MusicBeePlugin</RootNamespace>
-    <AssemblyName>mb_TestCSharpDll</AssemblyName>
+    <AssemblyName>mb_NowPlayingOverlay</AssemblyName>
     <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <FileUpgradeFlags>
@@ -81,7 +81,7 @@
     <Compile Include="OverlayRenderer.cs" />
     <Compile Include="PluginSettings.cs" />
     <Compile Include="MusicBeeInterface.cs" />
-    <Compile Include="TestCSharpDll.cs" />
+    <Compile Include="NowPlayingOverlay.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

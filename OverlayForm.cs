@@ -1,8 +1,7 @@
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
-using System.Timers;
-using System.Windows.Forms;
+using System.Threading;
 
 namespace MusicBeePlugin
 {
@@ -21,26 +20,34 @@ namespace MusicBeePlugin
         private const int WS_EX_TOPMOST = 0x00000008;
         private const int WS_EX_NOACTIVATE = 0x08000000;
         private const int WS_POPUP = unchecked((int)0x80000000);
-        private const int WS_VISIBLE = 0x10000000;
         private const int ULW_ALPHA = 0x00000002;
         private const int AC_SRC_OVER = 0x00;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+        private const uint SWP_HIDEWINDOW = 0x0080;
+        private const uint SWP_NOACTIVATE = 0x0010;
 
         private IntPtr hwnd;
         private bool disposed;
-        private System.Timers.Timer animationTimer;
+        private Thread animThread;
+        private volatile bool animRunning;
         private OverlayState state = OverlayState.Idle;
-        private int elapsedMs;
         private int currentAlpha;
         private PluginSettings settings;
         private Image coverArt;
         private string title;
         private string artist;
-        private Bitmap currentBitmap;
         private int windowX;
         private int windowY;
         private int windowW;
         private int windowH;
         private readonly object lockObj = new object();
+
+        private IntPtr cachedScrDc;
+        private IntPtr cachedMemDc;
+        private IntPtr cachedHBitmap;
+        private IntPtr cachedOldBmp;
+
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
 
         [DllImport("user32.dll")]
         private static extern IntPtr CreateWindowEx(int dwExStyle, string lpClassName,
@@ -52,7 +59,7 @@ namespace MusicBeePlugin
 
         [DllImport("user32.dll")]
         private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst,
-            ref Point pptDst, ref NativeSize psize, IntPtr hdcSrc, ref Point pptSrc,
+            ref NativePoint pptDst, ref NativeSize psize, IntPtr hdcSrc, ref NativePoint pptSrc,
             int crKey, [In] ref BLENDFUNCTION pblend, int dwFlags);
 
         [DllImport("user32.dll")]
@@ -90,7 +97,7 @@ namespace MusicBeePlugin
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct Point
+        private struct NativePoint
         {
             public int x;
             public int y;
@@ -103,52 +110,35 @@ namespace MusicBeePlugin
             public int cy;
         }
 
-        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-
         public OverlayForm()
         {
-            animationTimer = new System.Timers.Timer();
-            animationTimer.Interval = 33;
-            animationTimer.AutoReset = true;
-            animationTimer.Elapsed += AnimationTimer_Elapsed;
         }
 
         public void ShowOverlay(Image newCoverArt, string newTitle, string newArtist, PluginSettings newSettings)
         {
             lock (lockObj)
             {
+                StopAnimation();
+
                 if (coverArt != null)
                 {
                     coverArt.Dispose();
                     coverArt = null;
                 }
-
                 coverArt = newCoverArt != null ? new Bitmap(newCoverArt) : null;
                 title = newTitle;
                 artist = newArtist;
                 settings = newSettings;
 
-                elapsedMs = 0;
                 currentAlpha = 0;
-                state = OverlayState.Idle;
-
-                if (currentBitmap != null)
-                {
-                    currentBitmap.Dispose();
-                    currentBitmap = null;
-                }
-
-                animationTimer.Stop();
-
-                if (hwnd == IntPtr.Zero)
-                {
-                    CreateNativeWindow();
-                }
+                state = OverlayState.FadingIn;
 
                 UpdateWindowSizeAndPosition();
-                SetWindowPos(hwnd, HWND_TOPMOST, windowX, windowY, windowW, windowH, 0x0040);
-                state = OverlayState.FadingIn;
-                animationTimer.Start();
+
+                animRunning = true;
+                animThread = new Thread(AnimationLoop);
+                animThread.IsBackground = true;
+                animThread.Start();
             }
         }
 
@@ -156,23 +146,13 @@ namespace MusicBeePlugin
         {
             lock (lockObj)
             {
-                animationTimer.Stop();
+                StopAnimation();
                 state = OverlayState.Idle;
-
-                if (hwnd != IntPtr.Zero)
-                {
-                    SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0080);
-                }
 
                 if (coverArt != null)
                 {
                     coverArt.Dispose();
                     coverArt = null;
-                }
-                if (currentBitmap != null)
-                {
-                    currentBitmap.Dispose();
-                    currentBitmap = null;
                 }
             }
         }
@@ -181,17 +161,45 @@ namespace MusicBeePlugin
         {
             lock (lockObj)
             {
+                if (disposed) return;
                 disposed = true;
-                animationTimer.Stop();
-                animationTimer.Dispose();
+
+                animRunning = false;
+                if (animThread != null && animThread.IsAlive)
+                {
+                    animThread.Join(1000);
+                }
+
                 if (coverArt != null) coverArt.Dispose();
-                if (currentBitmap != null) currentBitmap.Dispose();
+
+                ReleaseCachedGdi();
+
                 if (hwnd != IntPtr.Zero)
                 {
                     DestroyWindow(hwnd);
                     hwnd = IntPtr.Zero;
                 }
             }
+        }
+
+        ~OverlayForm()
+        {
+            try
+            {
+                ReleaseCachedGdi();
+            }
+            catch { }
+            try
+            {
+                if (hwnd != IntPtr.Zero)
+                    DestroyWindow(hwnd);
+            }
+            catch { }
+            try
+            {
+                if (coverArt != null) coverArt.Dispose();
+            }
+            catch { }
         }
 
         public bool IsDisposed
@@ -216,7 +224,10 @@ namespace MusicBeePlugin
             windowH = temp.Height;
             temp.Dispose();
 
-            Rectangle screen = Screen.PrimaryScreen.Bounds;
+            if (windowW < 1) windowW = 1;
+            if (windowH < 1) windowH = 1;
+
+            Rectangle screen = ScreenBounds();
 
             switch (settings.Position)
             {
@@ -243,107 +254,186 @@ namespace MusicBeePlugin
             }
         }
 
-        private void AnimationTimer_Elapsed(object sender, ElapsedEventArgs e)
+        private static Rectangle ScreenBounds()
         {
-            lock (lockObj)
+            try
             {
-                int tickMs = 33;
-                elapsedMs += tickMs;
+                return System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+            }
+            catch
+            {
+                return new Rectangle(0, 0, 1920, 1080);
+            }
+        }
 
-                switch (state)
+        private void AnimationLoop()
+        {
+            int localElapsed = 0;
+
+            try
+            {
+                CreateNativeWindow();
+                if (hwnd == IntPtr.Zero)
+                    return;
+
+                SetWindowPos(hwnd, HWND_TOPMOST, windowX, windowY, windowW, windowH,
+                    SWP_SHOWWINDOW | SWP_NOACTIVATE);
+
+                RenderCachedFrame();
+                if (cachedMemDc == IntPtr.Zero)
+                    return;
+
+                while (animRunning)
                 {
-                    case OverlayState.FadingIn:
-                        int fadeInTotal = settings.FadeInMs > 0 ? settings.FadeInMs : 1;
-                        currentAlpha = Math.Min(255, (int)(255.0 * elapsedMs / fadeInTotal));
-                        if (currentAlpha >= 255)
-                        {
-                            currentAlpha = 255;
-                            elapsedMs = 0;
-                            state = OverlayState.Showing;
-                        }
-                        RenderFrame();
-                        break;
+                    Thread.Sleep(33);
+                    if (!animRunning) break;
+                    localElapsed += 33;
 
-                    case OverlayState.Showing:
-                        if (elapsedMs >= settings.ShowDurationMs)
+                    try
+                    {
+                        switch (state)
                         {
-                            elapsedMs = 0;
-                            state = OverlayState.FadingOut;
-                        }
-                        break;
+                            case OverlayState.FadingIn:
+                                int fadeInMs = (settings != null && settings.FadeInMs > 0) ? settings.FadeInMs : 1;
+                                currentAlpha = Math.Min(255, (int)(255.0 * localElapsed / fadeInMs));
+                                if (currentAlpha >= 255)
+                                {
+                                    currentAlpha = 255;
+                                    localElapsed = 0;
+                                    state = OverlayState.Showing;
+                                }
+                                PresentFrame();
+                                break;
 
-                    case OverlayState.FadingOut:
-                        int fadeOutTotal = settings.FadeOutMs > 0 ? settings.FadeOutMs : 1;
-                        currentAlpha = Math.Max(0, 255 - (int)(255.0 * elapsedMs / fadeOutTotal));
-                        if (currentAlpha <= 0)
-                        {
-                            currentAlpha = 0;
-                            state = OverlayState.Idle;
-                            animationTimer.Stop();
-                            if (hwnd != IntPtr.Zero)
-                            {
-                                SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0080);
-                            }
+                            case OverlayState.Showing:
+                                if (localElapsed >= (settings != null ? settings.ShowDurationMs : 4000))
+                                {
+                                    localElapsed = 0;
+                                    state = OverlayState.FadingOut;
+                                }
+                                break;
+
+                            case OverlayState.FadingOut:
+                                int fadeOutMs = (settings != null && settings.FadeOutMs > 0) ? settings.FadeOutMs : 1;
+                                currentAlpha = Math.Max(0, 255 - (int)(255.0 * localElapsed / fadeOutMs));
+                                if (currentAlpha <= 0)
+                                {
+                                    currentAlpha = 0;
+                                    state = OverlayState.Idle;
+                                    animRunning = false;
+                                    PresentFrame();
+                                }
+                                else
+                                {
+                                    PresentFrame();
+                                }
+                                break;
                         }
-                        RenderFrame();
-                        break;
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            finally
+            {
+                ReleaseCachedGdi();
+
+                if (hwnd != IntPtr.Zero)
+                {
+                    SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOACTIVATE);
+                    DestroyWindow(hwnd);
+                    hwnd = IntPtr.Zero;
                 }
             }
         }
 
-        private void RenderFrame()
+        private void RenderCachedFrame()
         {
-            if (hwnd == IntPtr.Zero)
-                return;
-
-            if (currentBitmap != null)
-            {
-                currentBitmap.Dispose();
-                currentBitmap = null;
-            }
-
             string displayTitle = string.IsNullOrEmpty(title) ? "Unknown Title" : title;
             string displayArtist = string.IsNullOrEmpty(artist) ? "Unknown Artist" : artist;
 
-            currentBitmap = OverlayRenderer.Render(coverArt, displayTitle, displayArtist, settings);
+            using (Bitmap frame = OverlayRenderer.Render(coverArt, displayTitle, displayArtist, settings))
+            {
+                if (frame == null)
+                    return;
 
-            IntPtr screenDc = GetDC(IntPtr.Zero);
-            IntPtr memDc = CreateCompatibleDC(screenDc);
-            IntPtr hBitmap = IntPtr.Zero;
-            IntPtr oldBitmap = IntPtr.Zero;
+                cachedScrDc = GetDC(IntPtr.Zero);
+                if (cachedScrDc == IntPtr.Zero)
+                    return;
 
+                cachedMemDc = CreateCompatibleDC(cachedScrDc);
+                if (cachedMemDc == IntPtr.Zero)
+                {
+                    ReleaseDC(IntPtr.Zero, cachedScrDc);
+                    cachedScrDc = IntPtr.Zero;
+                    return;
+                }
+
+                cachedHBitmap = frame.GetHbitmap(Color.FromArgb(0, 0, 0, 0));
+                if (cachedHBitmap == IntPtr.Zero)
+                {
+                    DeleteDC(cachedMemDc);
+                    ReleaseDC(IntPtr.Zero, cachedScrDc);
+                    cachedMemDc = IntPtr.Zero;
+                    cachedScrDc = IntPtr.Zero;
+                    return;
+                }
+
+                cachedOldBmp = SelectObject(cachedMemDc, cachedHBitmap);
+            }
+        }
+
+        private void PresentFrame()
+        {
+            if (hwnd == IntPtr.Zero || cachedMemDc == IntPtr.Zero)
+                return;
+
+            NativePoint pointSource = new NativePoint { x = 0, y = 0 };
+            NativePoint topPos = new NativePoint { x = windowX, y = windowY };
+            NativeSize size = new NativeSize { cx = windowW, cy = windowH };
+
+            BLENDFUNCTION blend = new BLENDFUNCTION
+            {
+                BlendOp = AC_SRC_OVER,
+                BlendFlags = 0,
+                SourceConstantAlpha = (byte)currentAlpha,
+                AlphaFormat = 1
+            };
+
+            UpdateLayeredWindow(hwnd, cachedScrDc, ref topPos, ref size,
+                cachedMemDc, ref pointSource, 0, ref blend, ULW_ALPHA);
+        }
+
+        private void ReleaseCachedGdi()
+        {
             try
             {
-                hBitmap = currentBitmap.GetHbitmap(Color.FromArgb(0, 0, 0, 0));
-                oldBitmap = SelectObject(memDc, hBitmap);
-
-                Point pointSource = new Point { x = 0, y = 0 };
-                Point topPos = new Point { x = windowX, y = windowY };
-                NativeSize size = new NativeSize { cx = currentBitmap.Width, cy = currentBitmap.Height };
-
-                BLENDFUNCTION blend = new BLENDFUNCTION
+                if (cachedMemDc != IntPtr.Zero && cachedOldBmp != IntPtr.Zero)
                 {
-                    BlendOp = AC_SRC_OVER,
-                    BlendFlags = 0,
-                    SourceConstantAlpha = (byte)currentAlpha,
-                    AlphaFormat = 1
-                };
-
-                UpdateLayeredWindow(hwnd, screenDc, ref topPos, ref size,
-                    memDc, ref pointSource, 0, ref blend, ULW_ALPHA);
-            }
-            finally
-            {
-                if (oldBitmap != IntPtr.Zero)
-                {
-                    IntPtr deselected = SelectObject(memDc, oldBitmap);
-                    if (deselected != IntPtr.Zero && deselected != oldBitmap)
-                    {
+                    IntPtr deselected = SelectObject(cachedMemDc, cachedOldBmp);
+                    if (deselected != IntPtr.Zero && deselected != cachedOldBmp)
                         DeleteObject(deselected);
-                    }
                 }
-                ReleaseDC(IntPtr.Zero, screenDc);
-                DeleteDC(memDc);
+            }
+            catch { }
+
+            if (cachedHBitmap != IntPtr.Zero) { DeleteObject(cachedHBitmap); cachedHBitmap = IntPtr.Zero; }
+            if (cachedMemDc != IntPtr.Zero) { DeleteDC(cachedMemDc); cachedMemDc = IntPtr.Zero; }
+            if (cachedScrDc != IntPtr.Zero) { ReleaseDC(IntPtr.Zero, cachedScrDc); cachedScrDc = IntPtr.Zero; }
+            cachedOldBmp = IntPtr.Zero;
+        }
+
+        private void StopAnimation()
+        {
+            if (animRunning || (animThread != null && animThread.IsAlive))
+            {
+                animRunning = false;
+                if (animThread != null && animThread.IsAlive)
+                {
+                    animThread.Join(500);
+                }
+                animThread = null;
             }
         }
     }

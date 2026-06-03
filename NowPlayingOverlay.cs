@@ -228,6 +228,9 @@ namespace MusicBeePlugin
                 case NotificationType.TrackChanged:
                     ShowNowPlayingOverlay();
                     break;
+                case NotificationType.NowPlayingArtworkReady:
+                    ShowNowPlayingOverlay();
+                    break;
             }
         }
 
@@ -242,10 +245,29 @@ namespace MusicBeePlugin
                 string title = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.TrackTitle);
                 string artist = mbApiInterface.NowPlaying_GetFileTag(MetaDataType.Artist);
 
-                string artworkPath = mbApiInterface.NowPlaying_GetDownloadedArtwork();
-                if (!string.IsNullOrEmpty(artworkPath) && File.Exists(artworkPath))
+                string artworkPath = mbApiInterface.NowPlaying_GetArtwork();
+                if (!string.IsNullOrEmpty(artworkPath))
                 {
-                    coverArt = Image.FromFile(artworkPath);
+                    if (artworkPath.StartsWith("/9j/") || artworkPath.StartsWith("iVBOR") || artworkPath.StartsWith("R0lGOD"))
+                    {
+                        byte[] imageBytes = Convert.FromBase64String(artworkPath);
+                        using (MemoryStream ms = new MemoryStream(imageBytes))
+                        {
+                            coverArt = Image.FromStream(ms);
+                        }
+                    }
+                    else if (File.Exists(artworkPath))
+                    {
+                        coverArt = Image.FromFile(artworkPath);
+                    }
+                }
+                else
+                {
+                    artworkPath = mbApiInterface.NowPlaying_GetDownloadedArtwork();
+                    if (!string.IsNullOrEmpty(artworkPath) && File.Exists(artworkPath))
+                    {
+                        coverArt = Image.FromFile(artworkPath);
+                    }
                 }
 
                 overlayForm.ShowOverlay(coverArt, title, artist, settings);

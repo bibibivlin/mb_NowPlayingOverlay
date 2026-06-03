@@ -2,7 +2,7 @@
 
 ## Project
 
-MusicBee C# plugin template. Builds a .NET Framework 4.0 class library (`mb_TestCSharpDll.dll`) that MusicBee loads at runtime.
+MusicBee C# plugin. Builds a .NET Framework 4.0 class library (`mb_NowPlayingOverlay.dll`) that MusicBee loads at runtime.
 
 ## Environment (verified)
 
@@ -18,7 +18,7 @@ MusicBee C# plugin template. Builds a .NET Framework 4.0 class library (`mb_Test
 & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\msbuild.exe" CSharpDll.sln /p:Configuration=Release /p:Platform=x86
 ```
 
-Output DLL goes to `bin\x86\Release\mb_TestCSharpDll.dll`.
+Output DLL goes to `bin\x86\Release\mb_NowPlayingOverlay.dll`.
 
 **Known warnings (harmless):**
 - `MSB3644` — .NET 4.0 targeting pack missing, falls back to GAC; still produces correct DLL
@@ -27,7 +27,7 @@ Output DLL goes to `bin\x86\Release\mb_TestCSharpDll.dll`.
 ## Architecture
 
 - **`MusicBeeInterface.cs`** — The complete MusicBee plugin API contract: delegates, enums, and the `MusicBeeApiInterface` struct. The struct uses `kernel32.dll` `CopyMemory` to marshal the raw function pointer table from native code. This file defines the API but contains no plugin logic.
-- **`TestCSharpDll.cs`** — The plugin implementation template. Contains the `Plugin` partial class with `Initialise()`, `Configure()`, `SaveSettings()`, `Close()`, `Uninstall()`, and `ReceiveNotification()` entry points.
+- **`NowPlayingOverlay.cs`** — The plugin implementation. Contains the `Plugin` partial class with `Initialise()`, `Configure()`, `SaveSettings()`, `Close()`, `Uninstall()`, and `ReceiveNotification()` entry points.
 - The `Plugin` class is `partial` across these two files (namespace `MusicBeePlugin`).
 
 ## Key constraints
