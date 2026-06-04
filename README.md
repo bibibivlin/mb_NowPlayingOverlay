@@ -12,7 +12,7 @@ A [MusicBee](https://getmusicbee.com/) plugin that displays a transparent overla
 - Fully configurable via MusicBee plugin preferences panel:
   - Enable/disable overlay
   - Overlay position
-  - Font name and size
+  - Font selection via system font picker
   - Album cover size
   - Fade-in, show, and fade-out durations (milliseconds)
 - Auto-detects artwork from base64-embedded data or downloaded artwork cache
