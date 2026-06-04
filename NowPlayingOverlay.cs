@@ -38,7 +38,7 @@ namespace MusicBeePlugin
             about.MinInterfaceVersion = MinInterfaceVersion;
             about.MinApiRevision = MinApiRevision;
             about.ReceiveNotifications = ReceiveNotificationFlags.PlayerEvents;
-            about.ConfigurationPanelHeight = 350;
+            about.ConfigurationPanelHeight = 460;
             return about;
         }
 
@@ -50,7 +50,7 @@ namespace MusicBeePlugin
 
                 int panelW = configPanel.ClientSize.Width - 8;
                 int y = 0;
-                int spacing = 48;
+                int spacing = 56;
 
                 Label lblPosition = new Label();
                 lblPosition.AutoSize = true;
