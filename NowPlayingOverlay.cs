@@ -38,7 +38,7 @@ namespace MusicBeePlugin
             about.MinInterfaceVersion = MinInterfaceVersion;
             about.MinApiRevision = MinApiRevision;
             about.ReceiveNotifications = ReceiveNotificationFlags.PlayerEvents;
-            about.ConfigurationPanelHeight = 700;
+            about.ConfigurationPanelHeight = 640;
             return about;
         }
 
@@ -79,25 +79,41 @@ namespace MusicBeePlugin
                 Label lblFont = new Label();
                 lblFont.AutoSize = true;
                 lblFont.Location = new Point(0, y + 4);
-                lblFont.Text = "Font Name:";
+                lblFont.Text = "Font:";
                 y += labelRow;
 
-                TextBox txtFont = new TextBox();
-                txtFont.Bounds = new Rectangle(0, y + 2, panelW, 22);
-                txtFont.Text = settings.FontName;
-                y += ctrlRow;
+                Button btnFont = new Button();
+                btnFont.Bounds = new Rectangle(0, y + 2, panelW, 22);
+                btnFont.Text = settings.FontName + ", " + settings.FontSize + "pt";
+                btnFont.Click += (sender, e) =>
+                {
+                    using (FontDialog fontDialog = new FontDialog())
+                    {
+                        fontDialog.ShowEffects = false;
+                        fontDialog.ShowColor = false;
+                        fontDialog.ShowApply = false;
 
-                Label lblFontSize = new Label();
-                lblFontSize.AutoSize = true;
-                lblFontSize.Location = new Point(0, y + 4);
-                lblFontSize.Text = "Font Size (pt):";
-                y += labelRow;
+                        Font initialFont = null;
+                        try
+                        {
+                            initialFont = new Font(settings.FontName, settings.FontSize, FontStyle.Regular, GraphicsUnit.Point);
+                            fontDialog.Font = initialFont;
+                        }
+                        catch
+                        {
+                        }
 
-                NumericUpDown numFontSize = new NumericUpDown();
-                numFontSize.Bounds = new Rectangle(0, y + 2, panelW, 22);
-                numFontSize.Minimum = 8;
-                numFontSize.Maximum = 72;
-                numFontSize.Value = settings.FontSize;
+                        if (fontDialog.ShowDialog() == DialogResult.OK)
+                        {
+                            settings.FontName = fontDialog.Font.FontFamily.Name;
+                            settings.FontSize = (int)Math.Round(fontDialog.Font.Size);
+                            btnFont.Text = settings.FontName + ", " + settings.FontSize + "pt";
+                        }
+
+                        if (initialFont != null)
+                            initialFont.Dispose();
+                    }
+                };
                 y += ctrlRow;
 
                 Label lblCoverSize = new Label();
@@ -158,8 +174,7 @@ namespace MusicBeePlugin
                 configPanel.Controls.AddRange(new Control[] {
                     chkEnabled,
                     lblPosition, cmbPosition,
-                    lblFont, txtFont,
-                    lblFontSize, numFontSize,
+                    lblFont, btnFont,
                     lblCoverSize, numCoverSize,
                     lblFadeIn, numFadeIn,
                     lblShow, numShow,
@@ -170,10 +185,6 @@ namespace MusicBeePlugin
                     s.Enabled = chkEnabled.Checked);
                 cmbPosition.Tag = new Action<PluginSettings>((s) =>
                     s.Position = (OverlayPosition)cmbPosition.SelectedIndex);
-                txtFont.Tag = new Action<PluginSettings>((s) =>
-                    s.FontName = txtFont.Text);
-                numFontSize.Tag = new Action<PluginSettings>((s) =>
-                    s.FontSize = (int)numFontSize.Value);
                 numCoverSize.Tag = new Action<PluginSettings>((s) =>
                     s.CoverSize = (int)numCoverSize.Value);
                 numFadeIn.Tag = new Action<PluginSettings>((s) =>
