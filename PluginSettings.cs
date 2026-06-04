@@ -22,6 +22,7 @@ namespace MusicBeePlugin
         public int FadeInMs { get; set; }
         public int ShowDurationMs { get; set; }
         public int FadeOutMs { get; set; }
+        public bool Enabled { get; set; }
 
         public PluginSettings()
         {
@@ -32,6 +33,7 @@ namespace MusicBeePlugin
             FadeInMs = 500;
             ShowDurationMs = 4000;
             FadeOutMs = 500;
+            Enabled = true;
         }
 
         public static PluginSettings Load(string filePath)

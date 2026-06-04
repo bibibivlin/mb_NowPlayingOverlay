@@ -52,6 +52,13 @@ namespace MusicBeePlugin
                 int y = 0;
                 int spacing = 56;
 
+                CheckBox chkEnabled = new CheckBox();
+                chkEnabled.AutoSize = true;
+                chkEnabled.Location = new Point(0, y + 4);
+                chkEnabled.Text = "Enable overlay";
+                chkEnabled.Checked = settings.Enabled;
+                y += spacing;
+
                 Label lblPosition = new Label();
                 lblPosition.AutoSize = true;
                 lblPosition.Location = new Point(0, y + 6);
@@ -137,6 +144,7 @@ namespace MusicBeePlugin
                 numFadeOut.Value = settings.FadeOutMs;
 
                 configPanel.Controls.AddRange(new Control[] {
+                    chkEnabled,
                     lblPosition, cmbPosition,
                     lblFont, txtFont,
                     lblFontSize, numFontSize,
@@ -146,6 +154,8 @@ namespace MusicBeePlugin
                     lblFadeOut, numFadeOut
                 });
 
+                chkEnabled.Tag = new Action<PluginSettings>((s) =>
+                    s.Enabled = chkEnabled.Checked);
                 cmbPosition.Tag = new Action<PluginSettings>((s) =>
                     s.Position = (OverlayPosition)cmbPosition.SelectedIndex);
                 txtFont.Tag = new Action<PluginSettings>((s) =>
@@ -236,6 +246,9 @@ namespace MusicBeePlugin
 
         private void ShowNowPlayingOverlay()
         {
+            if (!settings.Enabled)
+                return;
+
             Image coverArt = null;
             try
             {
