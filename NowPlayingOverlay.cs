@@ -83,7 +83,7 @@ namespace MusicBeePlugin
                 y += labelRow;
 
                 Button btnFont = new Button();
-                btnFont.Bounds = new Rectangle(0, y + 2, panelW, 22);
+                btnFont.Bounds = new Rectangle(0, y + 2, panelW, ctrlRow - 2);
                 btnFont.Text = settings.FontName + ", " + settings.FontSize + "pt";
                 btnFont.Click += (sender, e) =>
                 {
