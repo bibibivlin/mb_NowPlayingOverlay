@@ -66,10 +66,17 @@ namespace MusicBeePlugin
                     }
 
                     int titleX = (windowWidth - (int)titleSize.Width) / 2;
-                    g.DrawString(safeTitle, titleFont, Brushes.White, titleX, yOffset);
-
                     int artistX = (windowWidth - (int)artistSize.Width) / 2;
-                    g.DrawString(safeArtist, artistFont, Brushes.White, artistX, yOffset + titleSize.Height + textSpacing);
+                    int artistY = (int)(yOffset + titleSize.Height + textSpacing);
+
+                    using (Brush shadowBrush = new SolidBrush(Color.FromArgb(128, 0, 0, 0)))
+                    {
+                        g.DrawString(safeTitle, titleFont, shadowBrush, titleX + 1, yOffset + 1);
+                        g.DrawString(safeArtist, artistFont, shadowBrush, artistX + 1, artistY + 1);
+                    }
+
+                    g.DrawString(safeTitle, titleFont, Brushes.White, titleX, yOffset);
+                    g.DrawString(safeArtist, artistFont, Brushes.White, artistX, artistY);
                 }
 
                 return bitmap;
