@@ -99,19 +99,28 @@ namespace MusicBeePlugin
                             initialFont = new Font(settings.FontName, settings.FontSize, FontStyle.Regular, GraphicsUnit.Point);
                             fontDialog.Font = initialFont;
                         }
-                        catch
+                        catch (ArgumentException)
                         {
                         }
 
-                        if (fontDialog.ShowDialog() == DialogResult.OK)
+                        Font selectedFont = null;
+                        try
                         {
-                            settings.FontName = fontDialog.Font.FontFamily.Name;
-                            settings.FontSize = (int)Math.Round(fontDialog.Font.Size);
-                            btnFont.Text = settings.FontName + ", " + settings.FontSize + "pt";
+                            if (fontDialog.ShowDialog() == DialogResult.OK)
+                            {
+                                selectedFont = fontDialog.Font;
+                                settings.FontName = selectedFont.FontFamily.Name;
+                                settings.FontSize = (int)(selectedFont.Size + 0.5f);
+                                btnFont.Text = settings.FontName + ", " + settings.FontSize + "pt";
+                            }
                         }
-
-                        if (initialFont != null)
-                            initialFont.Dispose();
+                        finally
+                        {
+                            if (selectedFont != null)
+                                selectedFont.Dispose();
+                            if (initialFont != null)
+                                initialFont.Dispose();
+                        }
                     }
                 };
                 y += ctrlRow;
