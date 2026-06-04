@@ -24,11 +24,25 @@ Output DLL goes to `bin\x86\Release\mb_NowPlayingOverlay.dll`.
 - `MSB3644` — .NET 4.0 targeting pack missing, falls back to GAC; still produces correct DLL
 - `MSB3270` — 64-bit MSBuild used with x86 platform target; DLL output is correct, resolves correctly at runtime in 32-bit MusicBee
 
+## Deploy
+
+MusicBee loads plugins from its `Plugins` folder. The location depends on installation type:
+
+- **Portable / Microsoft Store:** `%AppData%\MusicBee\Plugins\`
+- **Installer:** `C:\Program Files (x86)\MusicBee\Plugins\`
+
+Copy `bin\x86\Release\mb_NowPlayingOverlay.dll` to the appropriate folder, then restart MusicBee.
+
+MusicBee locks the DLL while running; close MusicBee before overwriting.
+
 ## Architecture
 
 - **`MusicBeeInterface.cs`** — The complete MusicBee plugin API contract: delegates, enums, and the `MusicBeeApiInterface` struct. The struct uses `kernel32.dll` `CopyMemory` to marshal the raw function pointer table from native code. This file defines the API but contains no plugin logic.
-- **`NowPlayingOverlay.cs`** — The plugin implementation. Contains the `Plugin` partial class with `Initialise()`, `Configure()`, `SaveSettings()`, `Close()`, `Uninstall()`, and `ReceiveNotification()` entry points.
-- The `Plugin` class is `partial` across these two files (namespace `MusicBeePlugin`).
+- **`NowPlayingOverlay.cs`** — The plugin implementation. Contains the `Plugin` partial class with `Initialise()`, `Configure()`, `SaveSettings()`, `Close()`, `Uninstall()`, and `ReceiveNotification()` entry points. The config panel uses `TextRenderer.MeasureText` for DPI-aware layout.
+- **`OverlayForm.cs`** — Native layered window with `UpdateLayeredWindow` for per-pixel alpha, animation state machine, GDI+ frame caching.
+- **`OverlayRenderer.cs`** — Static GDI+ renderer. Draws album art + title + artist onto a 32bpp ARGB bitmap. Text uses a drop shadow (1px offset, 50% black) for readability on any background.
+- **`PluginSettings.cs`** — Settings model with XML serialization. Includes `Enabled` master toggle (defaults `true` for backward compat with old config files).
+- The `Plugin` class is `partial` across `NowPlayingOverlay.cs` and `MusicBeeInterface.cs` (namespace `MusicBeePlugin`).
 
 ## Key constraints
 

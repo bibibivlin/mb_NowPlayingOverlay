@@ -5,9 +5,12 @@ A [MusicBee](https://getmusicbee.com/) plugin that displays a transparent overla
 ## Features
 
 - Transparent, topmost overlay with album art, track title, and artist name
+- Drop shadow on text for readability on any background
 - Smooth fade-in / fade-out animation (configurable durations)
 - Five position presets: Left Center (default), Right Center, Top Center, Bottom Center, Center
+- Master enable/disable toggle
 - Fully configurable via MusicBee plugin preferences panel:
+  - Enable/disable overlay
   - Overlay position
   - Font name and size
   - Album cover size
@@ -23,10 +26,9 @@ A [MusicBee](https://getmusicbee.com/) plugin that displays a transparent overla
 
 ## Installation
 
-1. Copy `mb_NowPlayingOverlay.dll` to MusicBee's `Plugins` folder:
-   ```
-   C:\Program Files (x86)\MusicBee\Plugins\mb_NowPlayingOverlay.dll
-   ```
+1. Copy `mb_NowPlayingOverlay.dll` to MusicBee's `Plugins` folder (choose one):
+   - Portable/Store install: `%AppData%\MusicBee\Plugins\mb_NowPlayingOverlay.dll`
+   - Installer version: `C:\Program Files (x86)\MusicBee\Plugins\mb_NowPlayingOverlay.dll`
 2. Restart MusicBee
 3. Enable the plugin in **Edit → Preferences → Plugins**
 4. Configure settings by clicking the plugin's **Configure** button
